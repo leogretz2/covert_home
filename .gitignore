@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.env
+!.env.example
+*.log
+./apps/web-app/node_modules/
+CLAUDE.md
