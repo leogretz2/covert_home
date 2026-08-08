@@ -5,3 +5,6 @@ dist/
 *.log
 ./apps/web-app/node_modules/
 CLAUDE.md
+apps/web-app/.next/
+packages/blob-storage/data/
+packages/db/data/

@@ -29,12 +29,12 @@ importers:
 
   apps/web-app:
     dependencies:
+      '@house-listings/blob-storage':
+        specifier: workspace:*
+        version: link:../../packages/blob-storage
       '@house-listings/db':
         specifier: workspace:*
         version: link:../../packages/db
-      '@house-listings/mls-api':
-        specifier: workspace:*
-        version: link:../../packages/mls-api
       '@house-listings/services':
         specifier: workspace:*
         version: link:../../packages/services

@@ -1,3 +1,3 @@
 export { db } from './db';
-export { listings } from './schema';
-export type { Listing, NewListing } from './schema';
+export { listings, photos } from './schema';
+export type { Listing, NewListing, Photo, NewPhoto } from './schema';
