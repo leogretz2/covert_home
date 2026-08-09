@@ -1,5 +1,5 @@
 import { notFound } from 'next/navigation';
-import { listingsService } from '@house-listings/services';
+import { listingsService, photosService } from '@house-listings/services';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { KeyStats } from '@/components/key-stats/KeyStats';
@@ -20,12 +20,28 @@ export default async function ListingDetailPage({ params }: Props) {
   const listing = listingsService.getById(id);
   if (!listing) notFound();
 
+  const photos = photosService.listForListing(id);
+
   return (
     <div className="p-8 max-w-4xl">
-      {/* Image placeholder */}
-      <div className="w-full rounded-xl bg-muted flex items-center justify-center mb-8" style={{ aspectRatio: '2/1' }}>
-        <span className="text-muted-foreground">No photos yet</span>
-      </div>
+      {/* Listing images */}
+      {photos.length > 0 ? (
+        <div className="mb-8 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          {photos.map((photo) => (
+            <img
+              key={photo.mls_image_id}
+              src={`/api/listings/${encodeURIComponent(id)}/images/${encodeURIComponent(photo.mls_image_id)}`}
+              alt={`Photo of ${listing.address}`}
+              className="w-full rounded-xl object-cover"
+              style={{ aspectRatio: '2/1' }}
+            />
+          ))}
+        </div>
+      ) : (
+        <div className="w-full rounded-xl bg-muted flex items-center justify-center mb-8" style={{ aspectRatio: '2/1' }}>
+          <span className="text-muted-foreground">No photos yet</span>
+        </div>
+      )}
 
       {/* Header */}
       <div className="mb-2 flex items-start justify-between gap-4">
