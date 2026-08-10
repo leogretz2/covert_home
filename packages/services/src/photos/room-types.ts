@@ -8,8 +8,6 @@ export const ROOM_TYPES = [
   'dining_room',
   'bedroom',
   'bathroom',
-  'home_office',
-  'backyard',
   'other',
 ] as const;
 
