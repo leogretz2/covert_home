@@ -1,7 +1,7 @@
 import { createLogger } from '@house-listings/logger';
 import { listingsService, photosService } from '@house-listings/services';
 import blobStorage from '@house-listings/blob-storage';
-import { classifyPhotoBlob } from '../../classifiers/photo-classifier';
+import { classifyPhotoBlob, UNREADABLE_IMAGE } from '../../classifiers/photo-classifier';
 import { mlsApi } from '../../mls-api';
 import type { Job } from '../queue';
 
@@ -90,6 +90,10 @@ async function classifyPhotos(mlsId: string): Promise<void> {
   for (const photo of unclassified) {
     try {
       const roomType = await classifyPhotoBlob(photo.blob_id);
+      if (roomType === UNREADABLE_IMAGE) {
+        log.log(`Image ${photo.mls_image_id} for ${mlsId} not a decodable image, skipping`);
+        continue;
+      }
       if (roomType) {
         photosService.setRoomType(mlsId, photo.mls_image_id, roomType);
         log.log(`Classified ${mlsId}/${photo.mls_image_id}: ${roomType}`);

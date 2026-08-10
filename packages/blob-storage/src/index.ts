@@ -22,6 +22,39 @@ const MIME_TO_EXT: Record<string, string> = {
   "video/mp4": "mp4",
 };
 
+// Detects the real MIME type from a file's magic bytes (header signature),
+// falling back to undefined when the buffer doesn't match a known type. This
+// guards against sources that mislabel content (e.g. JPEG bytes reported as
+// application/octet-stream).
+function sniffMimeType(data: Buffer): string | undefined {
+  if (data.length >= 3 && data[0] === 0xff && data[1] === 0xd8 && data[2] === 0xff) {
+    return "image/jpeg";
+  }
+  if (
+    data.length >= 8 &&
+    data[0] === 0x89 &&
+    data[1] === 0x50 &&
+    data[2] === 0x4e &&
+    data[3] === 0x47 &&
+    data[4] === 0x0d &&
+    data[5] === 0x0a &&
+    data[6] === 0x1a &&
+    data[7] === 0x0a
+  ) {
+    return "image/png";
+  }
+  if (data.length >= 4 && data.toString("ascii", 0, 4) === "GIF8") {
+    return "image/gif";
+  }
+  if (data.length >= 12 && data.toString("ascii", 0, 4) === "RIFF" && data.toString("ascii", 8, 12) === "WEBP") {
+    return "image/webp";
+  }
+  if (data.length >= 5 && data.toString("ascii", 0, 5) === "%PDF-") {
+    return "application/pdf";
+  }
+  return undefined;
+}
+
 function extForMime(mimeType: string): string {
   const known = MIME_TO_EXT[mimeType.toLowerCase()];
   if (known) return known;
@@ -38,7 +71,9 @@ class BlobStorage {
   async put(blob: Buffer, mimeType: string): Promise<string> {
     await ensureStorageDir();
     const id = crypto.randomUUID();
-    const ext = extForMime(mimeType);
+    // Trust the file's bytes over the declared type so extensions stay accurate.
+    const realMimeType = sniffMimeType(blob) ?? mimeType;
+    const ext = extForMime(realMimeType);
     await fs.writeFile(path.join(STORAGE_DIR, `${id}.${ext}`), blob);
     return id;
   }
@@ -49,12 +84,15 @@ class BlobStorage {
     const match = files.find((f) => f.startsWith(`${id}.`));
     if (!match) throw new Error(`Blob not found: ${id}`);
 
-    const ext = path.extname(match).slice(1).toLowerCase();
+    const data = await fs.readFile(path.join(STORAGE_DIR, match));
+
+    // Re-sniff at read time too: blobs written before sniffing existed may
+    // carry a misleading extension, but their bytes are still accurate.
     const mimeType =
-      Object.entries(MIME_TO_EXT).find(([, e]) => e === ext)?.[0] ??
+      sniffMimeType(data) ??
+      Object.entries(MIME_TO_EXT).find(([, e]) => e === path.extname(match).slice(1).toLowerCase())?.[0] ??
       `application/octet-stream`;
 
-    const data = await fs.readFile(path.join(STORAGE_DIR, match));
     return { data, mimeType };
   }
 }

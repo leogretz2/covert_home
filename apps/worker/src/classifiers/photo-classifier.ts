@@ -10,11 +10,23 @@ function isRoomType(value: string): value is RoomType {
   return (ROOM_TYPES as readonly string[]).includes(value);
 }
 
+// Sentinel returned when the blob is not a decodable image, so the caller can
+// leave room_type NULL and retry on a later run instead of guessing.
+export const UNREADABLE_IMAGE = Symbol('unreadable-image');
+
 // Classifies a single photo blob via a vision model, constrained by a
 // structured-outputs json_schema enum. Returns undefined when the model cannot
-// be reached or its answer is not a known room type.
-export async function classifyPhotoBlob(blobId: string): Promise<RoomType | undefined> {
+// be reached or its answer is not a known room type, and UNREADABLE_IMAGE when
+// the blob isn't a decodable image.
+export async function classifyPhotoBlob(blobId: string): Promise<RoomType | undefined | typeof UNREADABLE_IMAGE> {
   const { data, mimeType } = await blobStorage.get(blobId);
+
+  // Only send decodable images to the model. An unknown/mislabeled blob would
+  // produce a garbage classification, so bail and let it be retried later.
+  if (!mimeType.startsWith('image/')) {
+    return UNREADABLE_IMAGE;
+  }
+
   const imageDataUrl = `data:${mimeType};base64,${data.toString('base64')}`;
 
   const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
