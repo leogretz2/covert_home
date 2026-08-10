@@ -19,6 +19,16 @@ export class PhotosService {
     return this.repo.getByImageId(mlsId, imageId);
   }
 
+  // Photos for the listing still awaiting classification (room_type IS NULL).
+  listUnclassified(mlsId: string): Photo[] {
+    return this.repo.getUnclassifiedByListing(mlsId);
+  }
+
+  // Persists the model's room-type classification for a photo.
+  setRoomType(mlsId: string, imageId: string, roomType: string): void {
+    this.repo.updateRoomType(mlsId, imageId, roomType);
+  }
+
   // Reconciles the DB rows with the desired image set: deletes removed photos,
   // reorders existing ones, and inserts the newly downloaded ones.
   sync(mlsId: string, desiredImageIds: string[], downloaded: DownloadedPhoto[]): void {

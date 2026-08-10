@@ -6,4 +6,6 @@ export const config = {
   mlsApiUrl: process.env.MLS_API_URL ?? 'http://localhost:3004',
   mlsApiKey: process.env.MLS_API_KEY ?? '',
   pollIntervalMs: 60_000,
+  openRouterApiKey: process.env.OPENROUTER_API_KEY ?? '',
+  openRouterModel: process.env.OPENROUTER_MODEL ?? '~google/gemini-flash-latest',
 };

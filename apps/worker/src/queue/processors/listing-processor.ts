@@ -1,6 +1,7 @@
 import { createLogger } from '@house-listings/logger';
 import { listingsService, photosService } from '@house-listings/services';
 import blobStorage from '@house-listings/blob-storage';
+import { classifyPhotoBlob } from '../../classifiers/photo-classifier';
 import { mlsApi } from '../../mls-api';
 import type { Job } from '../queue';
 
@@ -44,6 +45,8 @@ export async function processListingJob(job: Job<ListingJobData>): Promise<void>
   log.log(`Upserted: ${listing.address}`);
 
   await syncPhotos(mls_id);
+
+  await classifyPhotos(mls_id);
 }
 
 // Downloads the listing's images into blob storage and reconciles the photos
@@ -75,4 +78,24 @@ async function syncPhotos(mlsId: string): Promise<void> {
 
   photosService.sync(mlsId, imageIds, downloaded);
   log.log(`Synced ${downloaded.length} photo(s) for ${mlsId}`);
+}
+
+// Classifies any photos for the listing whose room_type is still NULL. Each
+// image is read back from blob storage and sent to the vision model; a
+// failure is logged and left NULL so a later run retries it.
+async function classifyPhotos(mlsId: string): Promise<void> {
+  const unclassified = photosService.listUnclassified(mlsId);
+  log.log(`Photos for ${mlsId}: ${unclassified.length} to classify`);
+
+  for (const photo of unclassified) {
+    try {
+      const roomType = await classifyPhotoBlob(photo.blob_id);
+      if (roomType) {
+        photosService.setRoomType(mlsId, photo.mls_image_id, roomType);
+        log.log(`Classified ${mlsId}/${photo.mls_image_id}: ${roomType}`);
+      }
+    } catch (err) {
+      log.error(`Failed to classify image ${photo.mls_image_id} for ${mlsId}:`, err);
+    }
+  }
 }

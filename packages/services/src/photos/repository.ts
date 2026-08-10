@@ -1,5 +1,5 @@
 import { db, photos } from '@house-listings/db';
-import { and, eq, notInArray, sql } from 'drizzle-orm';
+import { and, eq, isNull, notInArray, sql } from 'drizzle-orm';
 import type { NewPhoto, Photo } from './types';
 
 export class PhotosRepository {
@@ -18,6 +18,23 @@ export class PhotosRepository {
       .from(photos)
       .where(and(eq(photos.mls_id, mlsId), eq(photos.mls_image_id, imageId)))
       .get();
+  }
+
+  // Photos for the listing that have not been classified yet (NULL room_type).
+  getUnclassifiedByListing(mlsId: string): Photo[] {
+    return db
+      .select()
+      .from(photos)
+      .where(and(eq(photos.mls_id, mlsId), isNull(photos.room_type)))
+      .orderBy(photos.position)
+      .all();
+  }
+
+  updateRoomType(mlsId: string, imageId: string, roomType: string): void {
+    db.update(photos)
+      .set({ room_type: roomType })
+      .where(and(eq(photos.mls_id, mlsId), eq(photos.mls_image_id, imageId)))
+      .run();
   }
 
   insertMany(rows: NewPhoto[]): void {
