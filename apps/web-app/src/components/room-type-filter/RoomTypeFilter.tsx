@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
 
 interface Photo {
@@ -35,6 +35,9 @@ function imageUrl(mlsId: string, imageId: string): string {
 
 export function RoomTypeFilter({ photos, address }: Props) {
   const [active, setActive] = useState<string>('all');
+  const [index, setIndex] = useState(0);
+  const [imageFailed, setImageFailed] = useState(false);
+  const touchStartX = useRef<number | null>(null);
 
   const counts = useMemo(() => {
     const result: Record<string, number> = { all: photos.length };
@@ -49,6 +52,36 @@ export function RoomTypeFilter({ photos, address }: Props) {
     () => (active === 'all' ? photos : photos.filter((photo) => photo.room_type === active)),
     [photos, active],
   );
+
+  // Reset to the first photo whenever the filter changes (or photos change).
+  useEffect(() => {
+    setIndex(0);
+    setImageFailed(false);
+  }, [active, photos]);
+
+  const current = visible[index];
+  const currentUrl = current
+    ? imageUrl(current.mls_id, current.mls_image_id)
+    : undefined;
+
+  const goTo = useCallback(
+    (next: number) => {
+      if (visible.length === 0) return;
+      setImageFailed(false);
+      setIndex((next + visible.length) % visible.length);
+    },
+    [visible.length],
+  );
+
+  const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    touchStartX.current = e.clientX;
+  };
+  const onPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (touchStartX.current === null) return;
+    const delta = e.clientX - touchStartX.current;
+    touchStartX.current = null;
+    if (Math.abs(delta) > 40) goTo(index + (delta < 0 ? 1 : -1));
+  };
 
   const filters = ['all', ...ROOM_TYPES];
 
@@ -73,22 +106,69 @@ export function RoomTypeFilter({ photos, address }: Props) {
       </div>
 
       {visible.length > 0 ? (
-        <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-          {visible.map((photo) => (
-            <div key={photo.mls_image_id} className="relative overflow-hidden rounded-xl">
+        <div
+          className="mt-4 overflow-hidden rounded-xl bg-muted select-none"
+          onPointerDown={onPointerDown}
+          onPointerUp={onPointerUp}
+        >
+          <div className="relative flex items-center justify-center" style={{ aspectRatio: '2/1' }}>
+            {current && !imageFailed ? (
               <img
-                src={imageUrl(photo.mls_id, photo.mls_image_id)}
+                key={current.mls_image_id}
+                src={currentUrl}
                 alt={`Photo of ${address}`}
-                className="h-auto w-full object-cover"
-                style={{ aspectRatio: '2/1' }}
+                className="h-full w-full object-cover"
+                onError={() => setImageFailed(true)}
               />
-              {photo.room_type && (
-                <span className="absolute bottom-2 left-2 rounded bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
-                  {LABELS[photo.room_type]}
-                </span>
-              )}
-            </div>
-          ))}
+            ) : (
+              <span className="text-muted-foreground">No photo</span>
+            )}
+
+            {current?.room_type && (
+              <span className="absolute bottom-2 left-2 rounded bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
+                {LABELS[current.room_type]}
+              </span>
+            )}
+
+            <button
+              type="button"
+              aria-label="Previous photo"
+              onClick={() => goTo(index - 1)}
+              className="absolute left-2 flex h-8 w-8 items-center justify-center rounded-full bg-muted text-muted-foreground hover:bg-muted/70"
+            >
+              ‹
+            </button>
+            <button
+              type="button"
+              aria-label="Next photo"
+              onClick={() => goTo(index + 1)}
+              className="absolute right-2 flex h-8 w-8 items-center justify-center rounded-full bg-muted text-muted-foreground hover:bg-muted/70"
+            >
+              ›
+            </button>
+
+            <span className="absolute top-2 right-2 rounded bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
+              {index + 1}/{visible.length}
+            </span>
+          </div>
+
+          <div className="flex items-center justify-center gap-1.5 py-2">
+            {visible.map((photo, i) => (
+              <button
+                key={photo.mls_image_id}
+                type="button"
+                aria-label={`Go to photo ${i + 1}`}
+                onClick={() => {
+                  setImageFailed(false);
+                  setIndex(i);
+                }}
+                className={cn(
+                  'h-2 w-2 rounded-full transition-colors',
+                  i === index ? 'bg-foreground' : 'bg-muted-foreground/40 hover:bg-muted-foreground/70',
+                )}
+              />
+            ))}
+          </div>
         </div>
       ) : (
         <div
